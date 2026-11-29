@@ -47,8 +47,8 @@ PRESETS = {
             (455, 455, 520, 528)],
         bg_poly=[[(487, 560), (500, 650), (512, 710), (525, 770), (532, 800), (572, 830), (578, 870),
                   (597, 900), (617, 930), (614, 962), (600, 990), (746, 990), (746, 560)]],   # sleeve + garden right of the hair
-        lips=((377, 655), (45, 28), 0.30),
-        soften=[((334, 652), (12, 16), (300, 318, 640, 668), 1.0),   # smile-crease shadow left of the mouth
+        lips=((376, 655), (58, 30), 0.38, 0.16),   # thinner by 38%, narrower by 16%
+        soften=[((336, 652), (11, 15), (300, 318, 640, 668), 0.55),   # smile-crease shadow left of the mouth
                 ((376, 655), (40, 20), (300, 318, 640, 668), 0.35)], # lips: a little lighter
         scale=1.0,        # small photo: run the cutout at full size
     ),
@@ -77,12 +77,14 @@ gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
 def thinner_lips(g):
     """Pull the lips toward the mouth line: inside a soft ellipse each pixel samples from further
     out vertically, so the lip band gets narrower and the skin around it closes in smoothly."""
-    (cx, cy), (rx, ry), amount = LIPS
+    (cx, cy), (rx, ry), amount, *rest = LIPS
+    amount_x = rest[0] if rest else 0.0                         # optional: also make the mouth narrower
     yy, xx = np.mgrid[0:g.shape[0], 0:g.shape[1]].astype(np.float32)
     d = ((xx - cx) / rx) ** 2 + ((yy - cy) / ry) ** 2
     weight = np.clip(1 - d, 0, 1) ** 1.5                        # 1 at the centre, 0 at the edge
     map_y = cy + (yy - cy) * (1 + amount * weight)
-    return cv2.remap(g, xx, map_y, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+    map_x = cx + (xx - cx) * (1 + amount_x * weight)
+    return cv2.remap(g, map_x, map_y, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
 
 
 gray = thinner_lips(gray)
