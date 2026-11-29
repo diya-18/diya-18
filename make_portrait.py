@@ -48,6 +48,7 @@ PRESETS = {
         bg_poly=[[(487, 560), (500, 650), (512, 710), (525, 770), (532, 800), (572, 830), (578, 870),
                   (597, 900), (617, 930), (614, 962), (600, 990), (746, 990), (746, 560)]],   # sleeve + garden right of the hair
         lips=((377, 655), (45, 28), 0.30),
+        soften=[((334, 652), (12, 16), (300, 318, 640, 668))],   # smile-crease shadow left of the mouth
         scale=1.0,        # small photo: run the cutout at full size
     ),
     "black-top": dict(    # 746x1600 phone screenshot (black bars), curls + black top indoors; upper half only
@@ -84,6 +85,20 @@ def thinner_lips(g):
 
 
 gray = thinner_lips(gray)
+
+
+def soften_shadows(g):
+    """Blend small shadows (e.g. a smile crease) into the nearby skin tone so they don't read as lip."""
+    yy, xx = np.mgrid[0:g.shape[0], 0:g.shape[1]].astype(np.float32)
+    g = g.astype(np.float32)
+    for (cx, cy), (rx, ry), (sx0, sx1, sy0, sy1) in P.get("soften", []):
+        skin = float(np.median(g[sy0:sy1, sx0:sx1]))
+        wgt = np.clip(1 - ((xx - cx) / rx) ** 2 - ((yy - cy) / ry) ** 2, 0, 1) ** 0.7
+        g = np.where(g < skin, g + (skin - g) * wgt, g)
+    return np.clip(g, 0, 255).astype(np.uint8)
+
+
+gray = soften_shadows(gray)
 
 # ── cut the person out (GrabCut at half size for speed, then upscale the mask) ──
 s = P.get("scale", 0.5)
