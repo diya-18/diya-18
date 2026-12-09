@@ -1,5 +1,5 @@
 """
-Builds the pink neofetch profile card (dark_mode.svg, light_mode.svg) and the clickable
+Builds the flat pink terminal profile card (dark_mode.svg, light_mode.svg) and the clickable
 project buttons under it (links/*.svg). Standard library only:
 
     python build.py
@@ -60,26 +60,45 @@ LINKS = [
     ("myride", "MyRide", "code", "https://github.com/diya-18/MyRide"),
     ("netpulse", "NetPulse", "code", "https://github.com/diya-18/NetPulse"),
 ]
+CONTACT_LINKS = [
+    ("email", "Email", "mail", "mailto:diyasharmaa2005@gmail.com"),
+    ("linkedin", "LinkedIn", "in", "https://www.linkedin.com/in/diya-sharma-329449237/"),
+    ("x", "X", "x", "https://x.com/diyasharma1605"),
+]
 
 THEMES = {
-    # deep CRT screen with pink phosphor
-    "dark": dict(bezel="#241320", bezel_edge="#3d2236", screen="#12080f", text="#ffd6ec", label="#ff5fae",
-                 tree="#7a4569", value="#ffc2e2", num="#ff6ec0", user="#ff7ccb", dim="#b07a9c",
-                 ascii_a="#ff8fd0", ascii_b="#d79cff", scan="#000000", scan_op=0.16, vignette=0.45),
-    # pale pink LCD with magenta ink
-    "light": dict(bezel="#f3d3e2", bezel_edge="#e6b3cb", screen="#fff0f7", text="#4d1534", label="#c8186a",
-                  tree="#cf8fb0", value="#7a1a4b", num="#c8186a", user="#b0125b", dim="#9c5a7e",
-                  ascii_a="#c8186a", ascii_b="#7b2ea8", scan="#c8186a", scan_op=0.05, vignette=0.10),
+    # deep plum terminal, pink phosphor text
+    "dark": dict(screen="#14090f", edge="#3a1f31", text="#ffd6ec", label="#ff5fae", tree="#7a4569",
+                 value="#ffc2e2", num="#ff6ec0", user="#ff7ccb", dim="#b07a9c",
+                 px_a="#ff8fd0", px_b="#d79cff", shadow="#4a2140"),
+    # pale pink paper terminal, magenta ink
+    "light": dict(screen="#fff3f8", edge="#efc4d8", text="#4d1534", label="#c8186a", tree="#cf8fb0",
+                  value="#7a1a4b", num="#c8186a", user="#b0125b", dim="#9c5a7e",
+                  px_a="#e0317f", px_b="#8a2fb8", shadow="#f2c6da"),
 }
 # ───────────────────────────────────────────────────────────────────────────
 
 FONT_FILE = ROOT / "fonts" / "vt323.woff2"   # VT323, SIL Open Font License (fonts/LICENSE)
-FS, CW, LH = 20, 8.0, 21            # info panel: VT323 at 20px is 8px per glyph
-A_FS, A_CW, A_LH = 12.75, 5.1, 11.3  # portrait: same grid as make_portrait.py
-PANEL_COLS = 66
-BEZEL = 12                          # monitor frame around the screen
+FS, CW, LH = 20, 8.0, 21            # VT323 at 20px is 8px per glyph
+PAD = 28                            # inner margin of the terminal
+GAP = 48                            # space between the two columns
+PX = 9                              # banner pixel size
 FONT = "VT323,'Courier New',monospace"
-RAMP = ".:;!ijkmN@"                 # light ink -> heavy ink
+USER, HOST = "diya", "sharma"
+LEFT, RIGHT = ["SYSTEM", "IMPACT"], ["DEPLOYED", "SIDE QUESTS", "CONTACT"]
+
+# 5x7 pixel letters for the banner
+GLYPHS = {
+    "D": ["1110.", "1..1.", "1...1", "1...1", "1...1", "1..1.", "1110."],
+    "I": ["11111", "..1..", "..1..", "..1..", "..1..", "..1..", "11111"],
+    "Y": ["1...1", "1...1", ".1.1.", "..1..", "..1..", "..1..", "..1.."],
+    "A": [".111.", "1...1", "1...1", "11111", "1...1", "1...1", "1...1"],
+    "S": [".1111", "1....", "1....", ".111.", "....1", "....1", "1111."],
+    "H": ["1...1", "1...1", "1...1", "11111", "1...1", "1...1", "1...1"],
+    "R": ["1111.", "1...1", "1...1", "1111.", "1.1..", "1..1.", "1...1"],
+    "M": ["1...1", "11.11", "1.1.1", "1.1.1", "1...1", "1...1", "1...1"],
+    " ": ["...", "...", "...", "...", "...", "...", "..."],
+}
 
 
 def font_face():
@@ -91,80 +110,99 @@ def esc(s):
     return html.escape(s, quote=False)
 
 
-def portrait_row(line, theme):
-    """Digits are the photo's brightness (0-9). Dark mode draws bright areas heavy so the face glows;
-    light mode draws dark areas heavy, like ink on paper. Each run of equal digits shares one <tspan>."""
-    out, i = [], 0
-    while i < len(line):
-        j = i
-        while j < len(line) and line[j] == line[i]:
-            j += 1
-        run = line[i:j]
-        if run[0] == " ":
-            out.append(run)
-        else:
-            if theme == "dark":   # bright = heavy; dark hair gets a floor so it reads as a solid silhouette
-                ink = max(3, round(9 * (int(run[0]) / 9) ** 0.65))
-                op = 0.42 + 0.58 * ink / 9
-            else:
-                ink = 9 - int(run[0])
-                op = 0.18 + 0.82 * ink / 9
-            out.append(f'<tspan fill-opacity="{op:.2f}">{RAMP[ink] * len(run)}</tspan>')
-        i = j
-    return "".join(out)
+def banner(word, x, y, c):
+    """Big pixel-block name: a soft offset shadow, then the pixels filled with a pink gradient."""
+    cells, cx = [], 0
+    for ch in word:
+        g = GLYPHS[ch]
+        for r, row in enumerate(g):
+            for k, bit in enumerate(row):
+                if bit == "1":
+                    cells.append((x + (cx + k) * PX, y + r * PX))
+        cx += len(g[0]) + 1
+    shadow = "".join(f'<rect x="{a + 3}" y="{b + 3}" width="{PX}" height="{PX}"/>' for a, b in cells)
+    body = "".join(f'<rect x="{a}" y="{b}" width="{PX - 1}" height="{PX - 1}"/>' for a, b in cells)
+    return (f'<g fill="{c["shadow"]}">{shadow}</g><g fill="url(#g)">{body}</g>', cx * PX)
 
 
-def panel_rows():
-    keyw = max(len(k) for _, _, kind, items in SECTIONS if kind == "kv" for k, _ in items)
-    numw = max(len(k) for _, _, kind, items in SECTIONS if kind == "num" for k, _ in items)
-    rows = ["HEADER", "RULE"]
-    for label, head, kind, items in SECTIONS:
-        rows.append(("SECTION", f'<tspan class="label">[{label}]</tspan>'
-                                f'<tspan class="tree"> -&gt; </tspan>'
-                                f'<tspan class="value">{esc(head)}</tspan>'))
+def column(names):
+    secs = [s for s in SECTIONS if s[0] in names]
+    keyw = max([len(k) for _, _, kind, items in secs if kind == "kv" for k, _ in items] or [0])
+    numw = max([len(k) for _, _, kind, items in secs if kind == "num" for k, _ in items] or [0])
+    rows, cols = [], 0
+    for label, head, kind, items in secs:
+        if rows:
+            rows.append("")
+        rows.append(f'<tspan class="label">[{label}]</tspan><tspan class="tree"> -&gt; </tspan>'
+                    f'<tspan class="dim">{esc(head)}</tspan>')
         for j, (k, v) in enumerate(items):
             branch = "`--" if j == len(items) - 1 else "|--"
             if kind == "num":
-                rows.append(f'<tspan class="tree">  {branch} </tspan>'
-                            f'<tspan class="num">{esc(k.ljust(numw))}</tspan>'
+                rows.append(f'<tspan class="tree">  {branch} </tspan><tspan class="num">{esc(k.ljust(numw))}</tspan>'
                             f'<tspan class="value">  {esc(v)}</tspan>')
+                cols = max(cols, 6 + numw + 2 + len(v))
             else:
                 rows.append(f'<tspan class="tree">  {branch} </tspan><tspan class="key">{esc(k.ljust(keyw))}</tspan>'
                             f'<tspan class="tree"> -&gt; </tspan><tspan class="value">{esc(v)}</tspan>')
-        rows.append("")
-    rows.append("PROMPT")
-    return rows
+                cols = max(cols, 6 + keyw + 4 + len(v))
+    return rows, cols
+
+
+def prompt(x, y, cmd=None, clip=None):
+    p = f'<text x="{x}" y="{y}"><tspan class="user">{USER}@{HOST}</tspan><tspan class="dim">:~$</tspan></text>'
+    if cmd:
+        cx = x + (len(f"{USER}@{HOST}:~$") + 1) * CW
+        attr = f' clip-path="url(#{clip})"' if clip else ""
+        p += f'<text x="{cx:.1f}" y="{y}" class="key"{attr}>{esc(cmd)}</text>'
+    return p
 
 
 def render(theme):
     c = THEMES[theme]
-    art = (ROOT / "portrait.txt").read_text().splitlines()
-    ax = BEZEL + 22
-    tx = ax + max(len(l) for l in art) * A_CW + 30
-    rows = panel_rows()
-    height = int(max(len(rows) * LH, len(art) * A_LH) + 40 + 2 * BEZEL)
-    longest = max(len(k) + len(v) for _, _, _, items in SECTIONS for k, v in items) + 20
-    width = int(tx + max(PANEL_COLS, longest) * CW + 24 + BEZEL)
-    sx, sy, sw, sh = BEZEL, BEZEL, width - 2 * BEZEL, height - 2 * BEZEL
+    lrows, lcols = column(LEFT)
+    rrows, rcols = column(RIGHT)
+    rx = PAD + lcols * CW + GAP
+    width = int(rx + rcols * CW + PAD)
+    plen = len(f"{USER}@{HOST}:~$ ")
+    cmd1, cmd2 = "figlet diya sharma", "neofetch --pink"
 
-    user, host = "diya", "sharma"
-    head_chars = len(f"{user}@{host}")
-    steps = ";".join(f"{i * CW:.1f}" for i in range(head_chars + 1))
-    out = [f'''<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" font-family="{FONT}" font-size="{FS}px">
+    y = PAD + 16
+    out_rows = [prompt(PAD, y, cmd1, "t1")]
+    by = y + 18
+    art, bw = banner("DIYA SHARMA", PAD, by, c)
+    y = by + 7 * PX + 30
+    out_rows.append(f'<text x="{PAD}" y="{y}" class="dim">  {esc(TAGLINE)}</text>')
+    y += LH * 2
+    out_rows.append(prompt(PAD, y, cmd2, "t2"))
+    y += 8
+    out_rows.append(f'<text x="{PAD}" y="{y + LH - 6}" class="tree">{"-" * int((width - 2 * PAD) / CW)}</text>')
+    y += LH * 2
+    top = y
+    for i, r in enumerate(lrows):
+        if r:
+            out_rows.append(f'<text x="{PAD}" y="{top + i * LH}">{r}</text>')
+    for i, r in enumerate(rrows):
+        if r:
+            out_rows.append(f'<text x="{rx:.1f}" y="{top + i * LH}">{r}</text>')
+    y = top + (max(len(lrows), len(rrows)) + 1) * LH
+    out_rows.append(prompt(PAD, y))
+    out_rows.append(f'<rect class="cursor" x="{PAD + plen * CW:.1f}" y="{y - 15}" width="{CW:.0f}" height="18" fill="{c["label"]}"/>')
+    height = int(y + PAD)
+
+    def typing(cid, n, begin):
+        steps = ";".join(f"{i * CW:.1f}" for i in range(n + 1))
+        x0 = PAD + plen * CW
+        return (f'<clipPath id="{cid}"><rect x="{x0:.1f}" y="0" height="{height}" width="0">'
+                f'<animate attributeName="width" values="{steps}" dur="{n * 0.06:.2f}s" begin="{begin}s" '
+                f'fill="freeze" calcMode="discrete"/></rect></clipPath>')
+
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" font-family="{FONT}" font-size="{FS}px">
 <defs>
-<linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-<stop offset="0" stop-color="{c['ascii_a']}"/><stop offset="1" stop-color="{c['ascii_b']}"/>
+<linearGradient id="g" y1="0" y2="0" gradientUnits="userSpaceOnUse" x1="{PAD}" x2="{PAD + bw}">
+<stop offset="0" stop-color="{c['px_a']}"/><stop offset="1" stop-color="{c['px_b']}"/>
 </linearGradient>
-<pattern id="scan" width="4" height="3" patternUnits="userSpaceOnUse">
-<rect width="4" height="1" fill="{c['scan']}" fill-opacity="{c['scan_op']}"/>
-</pattern>
-<radialGradient id="vig" cx="50%" cy="50%" r="75%">
-<stop offset="0.6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="{c['vignette']}"/>
-</radialGradient>
-<clipPath id="screen"><rect x="{sx}" y="{sy}" width="{sw}" height="{sh}" rx="22"/></clipPath>
-<clipPath id="type"><rect x="{tx}" y="{sy}" height="34" width="0">
-<animate attributeName="width" values="{steps}" dur="1.2s" begin="0.4s" fill="freeze" calcMode="discrete"/>
-</rect></clipPath>
+{typing("t1", len(cmd1), 0.3)}
+{typing("t2", len(cmd2), 1.6)}
 </defs>
 <style>
 {font_face()}
@@ -173,60 +211,26 @@ text, tspan {{ white-space: pre; }}
 .label {{ fill: {c['label']}; }} .key {{ fill: {c['text']}; }} .value {{ fill: {c['value']}; }}
 .num {{ fill: {c['num']}; }}
 .cursor {{ animation: blink 1.06s steps(1) infinite; }}
-.crt {{ animation: flicker 6s infinite; }}
 @keyframes blink {{ 50% {{ opacity: 0; }} }}
-@keyframes flicker {{ 0%, 100% {{ opacity: 1; }} 47% {{ opacity: 1; }} 48% {{ opacity: .94; }} 49% {{ opacity: 1; }} 82% {{ opacity: .97; }} 83% {{ opacity: 1; }} }}
-@media (prefers-reduced-motion: reduce) {{ .cursor, .crt {{ animation: none; }} }}
+@media (prefers-reduced-motion: reduce) {{ .cursor {{ animation: none; }} }}
 </style>
-<rect x="0.5" y="0.5" width="{width - 1}" height="{height - 1}" rx="30" fill="{c['bezel']}" stroke="{c['bezel_edge']}"/>
-<g clip-path="url(#screen)">
-<rect x="{sx}" y="{sy}" width="{sw}" height="{sh}" fill="{c['screen']}"/>
-<g class="crt" text-rendering="optimizeSpeed">''']
-
-    # ascii portrait, vertically centred on the screen
-    top = sy + 18 + (sh - 30 - len(art) * A_LH) / 2
-    out.append(f'<text fill="url(#g)" font-size="{A_FS}px">')
-    for i, line in enumerate(art):
-        out.append(f'<tspan x="{ax}" y="{top + i * A_LH:.1f}">{portrait_row(line, theme)}</tspan>')
-    out.append("</text>")
-
-    # info panel
-    y = sy + 30
-    for r in rows:
-        if r == "HEADER":
-            out.append(f'<text x="{tx}" y="{y}" clip-path="url(#type)"><tspan class="user">{user}</tspan>'
-                       f'<tspan class="dim">@</tspan><tspan class="user">{host}</tspan></text>')
-            out.append(f'<text x="{tx + (head_chars + 2) * CW:.1f}" y="{y}" class="dim">~ {esc(TAGLINE)}</text>')
-        elif r == "RULE":
-            out.append(f'<text x="{tx}" y="{y}" class="tree">{"=" * int((width - BEZEL - 24 - tx) / CW)}</text>')
-        elif r == "PROMPT":
-            out.append(f'<text x="{tx}" y="{y}"><tspan class="user">{user}@{host}</tspan><tspan class="dim">:~$ </tspan></text>')
-            out.append(f'<rect class="cursor" x="{tx + (head_chars + 4) * CW:.1f}" y="{y - 15}" width="{CW:.0f}" height="18" fill="{c["label"]}"/>')
-        elif isinstance(r, tuple):
-            out.append(f'<text x="{tx}" y="{y}">{r[1]}</text>')
-        elif r:
-            out.append(f'<text x="{tx}" y="{y}">{r}</text>')
-        y += LH
-
-    out.append(f'''</g>
-<rect x="{sx}" y="{sy}" width="{sw}" height="{sh}" fill="url(#scan)"/>
-<rect x="{sx}" y="{sy}" width="{sw}" height="{sh}" fill="url(#vig)"/>
+<rect x="0.75" y="0.75" width="{width - 1.5}" height="{height - 1.5}" rx="10" fill="{c['screen']}" stroke="{c['edge']}" stroke-width="1.5"/>
+<g text-rendering="optimizeSpeed" shape-rendering="crispEdges">
+{art}
+{chr(10).join(out_rows)}
 </g>
-</svg>''')
-    return "\n".join(out)
+</svg>'''
 
 
 def button(label, kind, theme):
-    """A small CRT-style key: [*] PHC Pulse >>  (live) or [</>] MyRide >> (code)."""
+    """A flat terminal key: [*] PHC Pulse >>  (live), [</>] MyRide >> (code), [@] Email >> (contact)."""
     c = THEMES[theme]
-    icon = "[*]" if kind == "live" else "[</>]"
+    icon = {"live": "[*]", "code": "[</>]", "mail": "[@]", "in": "[in]", "x": "[x]"}[kind]
     w = int(len(f"{icon} {label} >>") * CW + 28)
     return f'''<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="32" viewBox="0 0 {w} 32" font-family="{FONT}" font-size="20px">
-<defs><pattern id="scan" width="4" height="3" patternUnits="userSpaceOnUse"><rect width="4" height="1" fill="{c['scan']}" fill-opacity="{c['scan_op']}"/></pattern></defs>
 <style>{font_face()} text, tspan {{ white-space: pre; }}</style>
 <rect x="1" y="1" width="{w - 2}" height="30" rx="6" fill="{c['screen']}" stroke="{c['label']}" stroke-width="1.5"/>
 <text x="14" y="22" text-rendering="optimizeSpeed"><tspan fill="{c['label']}">{esc(icon)}</tspan><tspan fill="{c['value']}"> {esc(label)} </tspan><tspan fill="{c['dim']}">&gt;&gt;</tspan></text>
-<rect x="1" y="1" width="{w - 2}" height="30" rx="6" fill="url(#scan)"/>
 </svg>'''
 
 
@@ -242,6 +246,9 @@ def readme():
 <p>''']
     for fid, label, kind, url in LINKS:
         parts.append(f'''  <a href="{url}"><picture><source media="(prefers-color-scheme: dark)" srcset="links/{fid}_dark.svg"><img alt="{label}" src="links/{fid}_light.svg"></picture></a>''')
+    parts.append("</p>\n\n<p>")
+    for fid, label, kind, url in CONTACT_LINKS:
+        parts.append(f'''  <a href="{url}"><picture><source media="(prefers-color-scheme: dark)" srcset="links/{fid}_dark.svg"><img alt="{label}" src="links/{fid}_light.svg"></picture></a>''')
     parts.append("</p>\n")
     return "\n".join(parts)
 
@@ -250,7 +257,7 @@ def main():
     (ROOT / "links").mkdir(exist_ok=True)
     for t in THEMES:
         (ROOT / f"{t}_mode.svg").write_text(render(t), encoding="utf-8")
-        for fid, label, kind, _ in LINKS:
+        for fid, label, kind, _ in LINKS + CONTACT_LINKS:
             (ROOT / "links" / f"{fid}_{t}.svg").write_text(button(label, kind, t), encoding="utf-8")
     (ROOT / "README.md").write_text(readme(), encoding="utf-8")
     print("built card, buttons and README")

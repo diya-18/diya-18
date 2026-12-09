@@ -14,3 +14,9 @@
   <a href="https://github.com/diya-18/MyRide"><picture><source media="(prefers-color-scheme: dark)" srcset="links/myride_dark.svg"><img alt="MyRide" src="links/myride_light.svg"></picture></a>
   <a href="https://github.com/diya-18/NetPulse"><picture><source media="(prefers-color-scheme: dark)" srcset="links/netpulse_dark.svg"><img alt="NetPulse" src="links/netpulse_light.svg"></picture></a>
 </p>
+
+<p>
+  <a href="mailto:diyasharmaa2005@gmail.com"><picture><source media="(prefers-color-scheme: dark)" srcset="links/email_dark.svg"><img alt="Email" src="links/email_light.svg"></picture></a>
+  <a href="https://www.linkedin.com/in/diya-sharma-329449237/"><picture><source media="(prefers-color-scheme: dark)" srcset="links/linkedin_dark.svg"><img alt="LinkedIn" src="links/linkedin_light.svg"></picture></a>
+  <a href="https://x.com/diyasharma1605"><picture><source media="(prefers-color-scheme: dark)" srcset="links/x_dark.svg"><img alt="X" src="links/x_light.svg"></picture></a>
+</p>

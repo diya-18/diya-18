@@ -3,3 +3,5 @@ preview/
 shot*.png
 __pycache__/
 mask_debug.png
+portrait.txt
+make_portrait.py
