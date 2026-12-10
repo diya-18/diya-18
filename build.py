@@ -102,11 +102,11 @@ def build_lines():
     add = lambda spans, **kw: L.append(dict(spans=spans, **kw))
     blank = lambda: L.append(None)
 
-    add([("user", f"{USER}@{HOST}"), ("dim", ":~$ ")], typing="figlet diya sharma")
+    add([("user", f"{USER}@{HOST}"), ("dim", ":~$ ")], typing="whoami")
     L.append(dict(kind="banner", spans=[]))
     add([("dim", f"  {TAGLINE}")])
     blank()
-    add([("user", f"{USER}@{HOST}"), ("dim", ":~$ ")], typing="neofetch --pink")
+    add([("user", f"{USER}@{HOST}"), ("dim", ":~$ ")], typing="cat about.txt")
     add([("tree", "-" * 72)])
     for label, head, kind, items in SECTIONS:
         add([("label", f"[{label}]"), ("tree", " -> "), ("dim", head)])
